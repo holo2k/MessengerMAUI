@@ -2,6 +2,11 @@
 
 Рабочий MVP мессенджера для Android/iOS: клиент .NET MAUI, API ASP.NET Core, PostgreSQL, MinIO и SignalR. Светлая верстка основных экранов основана на макете Figma: авторизация, чаты и папки, переписка, контакты, настройки и музыка с мини-плеером.
 
+## Демонстрация и дизайн
+
+- [Презентация проекта](https://disk.yandex.ru/i/PHAA0XDLpysrQA)
+- [Интерактивный макет в Figma](https://www.figma.com/proto/58XBLhGjbxnSeOwZFHOrBX/%D0%9C%D0%B0%D0%BA%D0%B5%D1%82-%D0%BC%D0%B5%D1%81%D1%81%D0%B5%D0%BD%D0%B4%D0%B6%D0%B5%D1%80%D0%B0?node-id=0-8102&t=qTVLZn6lLxKEsrzr-1)
+
 ## Что реализовано
 
 - регистрация и вход по российскому номеру; в Development SMS-код фиксирован: `111111`;

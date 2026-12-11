@@ -1,27 +1,43 @@
 $ErrorActionPreference = 'Stop'
 
-function Import-MessengerDevelopmentEnvironment {
+function Get-MessengerDevelopmentEnvironmentFiles {
     param([Parameter(Mandatory)][string]$RepositoryRoot)
 
     $envPath = Join-Path $RepositoryRoot '.env'
     if (-not (Test-Path -LiteralPath $envPath -PathType Leaf)) {
-        throw 'Create .env from .env.example and replace every placeholder first.'
+        throw 'The repository .env file is missing. Restore it from Git.'
     }
 
+    $envPath
+    $overridePath = Join-Path $RepositoryRoot '.env.local'
+    if (Test-Path -LiteralPath $overridePath -PathType Leaf) { $overridePath }
+}
+
+function Import-MessengerDevelopmentEnvironment {
+    param([Parameter(Mandatory)][string[]]$EnvironmentFiles)
+
     $values = @{}
-    foreach ($line in Get-Content -LiteralPath $envPath) {
-        if ($line -match '^\s*([^#][^=]*)=(.*)$') {
-            $name = $matches[1].Trim()
-            $value = $matches[2].Trim().Trim('"').Trim("'")
-            $values[$name] = $value
-            if ($name -like '*__*') { Set-Item -Path "Env:$name" -Value $value }
+    foreach ($envPath in $EnvironmentFiles) {
+        foreach ($line in Get-Content -LiteralPath $envPath) {
+            if ($line -match '^\s*([a-zA-Z_][a-zA-Z_0-9]*)\s*=(.*)$') {
+                $values[$matches[1]] = $matches[2].Trim().Trim('"').Trim("'")
+            }
         }
+    }
+
+    foreach ($name in @('POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'POSTGRES_PORT', 'MINIO_ROOT_USER', 'MINIO_ROOT_PASSWORD', 'MINIO_API_PORT')) {
+        $processValue = [Environment]::GetEnvironmentVariable($name)
+        if ($null -ne $processValue) { $values[$name] = $processValue }
     }
 
     foreach ($required in @('POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'MINIO_ROOT_USER', 'MINIO_ROOT_PASSWORD')) {
         if (-not $values[$required] -or $values[$required] -like 'replace-with-*') {
-            throw "Missing safe value for $required in .env."
+            throw "Missing local development value for $required."
         }
+    }
+
+    foreach ($name in $values.Keys) {
+        if ($name -like '*__*') { Set-Item -Path "Env:$name" -Value $values[$name] }
     }
 
     $pgPort = if ($values.POSTGRES_PORT) { $values.POSTGRES_PORT } else { '5432' }
@@ -38,10 +54,11 @@ function Import-MessengerDevelopmentEnvironment {
 function Wait-MessengerComposeService {
     param(
         [Parameter(Mandatory)][string]$Service,
+        [Parameter(Mandatory)][string[]]$ComposeArguments,
         [TimeSpan]$Timeout = [TimeSpan]::FromMinutes(2)
     )
 
-    $containerId = (docker compose ps -q $Service).Trim()
+    $containerId = (docker compose @ComposeArguments ps -q $Service | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or -not $containerId) { throw "Compose service '$Service' did not start." }
     $deadline = [DateTime]::UtcNow.Add($Timeout)
     do {

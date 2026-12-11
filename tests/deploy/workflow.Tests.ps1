@@ -16,9 +16,10 @@ foreach ($required in @('pull_request:', 'push:', 'test-all.ps1', 'actions/check
 }
 
 $deploy = Get-Content -Raw $deployPath
-foreach ($required in @('workflow_dispatch:', 'branches: [main]', 'concurrency:', 'test-all.ps1', 'package-linux-release.ps1', 'DEPLOY_SSH_KEY', 'DEPLOY_HOST_KEY', 'known_hosts', 'messenger-deploy', 'curl --fail', 'docker build --tag messenger-minio:RELEASE.2025-10-15T17-29-55Z')) {
+foreach ($required in @('workflow_dispatch:', 'github.ref == ''refs/heads/main''', 'concurrency:', 'test-all.ps1', 'package-linux-release.ps1', 'DEPLOY_SSH_KEY', 'DEPLOY_HOST_KEY', 'known_hosts', 'messenger-deploy', 'curl --fail', 'docker build --tag messenger-minio:RELEASE.2025-10-15T17-29-55Z')) {
     if (-not $deploy.Contains($required, [StringComparison]::Ordinal)) { throw "Deployment workflow is missing: $required" }
 }
+if ($deploy -match '(?m)^\s{2}push:') { throw 'The legacy deployment workflow must only run on demand.' }
 foreach ($forbidden in @('StrictHostKeyChecking=no', 'root@', 'password')) {
     if ($deploy.Contains($forbidden, [StringComparison]::OrdinalIgnoreCase)) { throw "Deployment workflow contains forbidden text: $forbidden" }
 }

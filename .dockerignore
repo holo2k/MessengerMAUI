@@ -1,0 +1,13 @@
+.git
+.github
+.env*
+**/.env*
+**/bin
+**/obj
+**/data
+Directory.Build.local.props
+artifacts
+docs
+scripts
+tests
+src/Messenger.Maui

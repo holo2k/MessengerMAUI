@@ -1,0 +1,21 @@
+api.projectdomain.ru {
+	encode zstd gzip
+	@objects path /messenger-private /messenger-private/*
+	handle @objects {
+		reverse_proxy 127.0.0.1:9000
+	}
+	handle {
+		reverse_proxy 127.0.0.1:5192
+	}
+}
+
+projectdomain.ru {
+	encode zstd gzip
+	redir / /kitchen/health 302
+	redir /kitchen /kitchen/ 308
+	handle_path /kitchen/* {
+		reverse_proxy 127.0.0.1:5278 {
+			header_down Location ^/api/photos/ /kitchen/api/photos/
+		}
+	}
+}

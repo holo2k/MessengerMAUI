@@ -12,7 +12,7 @@ TestResults/
 *.log
 .env
 .env.*
-!.env.example
+!/.env
 artifacts/
 deploy/*.env
 deploy/*.tar.gz

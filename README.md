@@ -4,8 +4,12 @@
 
 ## Демонстрация и дизайн
 
+- [Скачать APK для Android](https://github.com/holo2k/MessengerMAUI/releases/latest)
+- [Swagger учебного API](https://api.projectdomain.ru/swagger/index.html)
 - [Паспорт проекта](https://disk.yandex.ru/i/PHAA0XDLpysrQA)
 - [Интерактивный макет в Figma](https://www.figma.com/proto/58XBLhGjbxnSeOwZFHOrBX/%D0%9C%D0%B0%D0%BA%D0%B5%D1%82-%D0%BC%D0%B5%D1%81%D1%81%D0%B5%D0%BD%D0%B4%D0%B6%D0%B5%D1%80%D0%B0?node-id=0-8102&t=qTVLZn6lLxKEsrzr-1)
+
+Чтобы проверить приложение, установите APK из релиза на телефон или эмулятор. Для регистрации и входа используйте тестовый номер и код `111111`. APK уже настроен на учебный сервер. Для его запуска достаточно доступа в интернет.
 
 ## Что реализовано
 
@@ -18,27 +22,35 @@
 - музыкальная библиотека, загрузка треков и обложек, отправка песен в чаты, модерация, streaming/download и локальный MAUI-плеер;
 - поддержка и отложенное на 30 дней удаление аккаунта.
 
-## Быстрый запуск
+## Локальный запуск на Windows
 
-Требуются .NET SDK 10.0.401+, workload MAUI/Android, Docker Desktop, Android SDK и JDK 21.
+Для API понадобятся .NET SDK 10.0.401, Docker Desktop и `dotnet-ef` 10.0.12. Если `dotnet ef --version` не находит инструмент, установите его командой `dotnet tool install --global dotnet-ef --version 10.0.12`. Для Android-клиента дополнительно понадобятся workload MAUI/Android, Android SDK с настроенным эмулятором и JDK 21.
 
-1. Скопируйте `.env.example` в `.env` и замените все значения `replace-with-*`. Каждый криптографический ключ должен быть независимым случайным Base64-значением на 32 байта. SMTP-пароль храните только в `.env` или Secret Manager.
-2. Подготовьте зависимости и БД: `./scripts/prepare-dev.ps1`. Скрипт запускает PostgreSQL/MinIO, ждёт healthcheck, загружает параметры именно из `.env` и применяет миграции с коротким таймаутом подключения.
-3. В отдельном PowerShell запустите API: `./scripts/run-api.ps1`.
-4. Ещё в одном PowerShell запустите Android: `./scripts/run-android.ps1`. Скрипт сам найдёт установленный AVD, запустит эмулятор, дождётся полной загрузки и развернёт Debug-приложение. Конкретный AVD можно выбрать через `-AvdName pixel_7_-_api_36_0`.
+1. Запустите Docker Desktop. В PowerShell из корня проекта выполните `./scripts/prepare-dev.ps1`. Скрипт запустит PostgreSQL и MinIO, дождётся их готовности и применит миграции. Последняя строка при успехе — `Development dependencies and database are ready.`.
+2. Запустите `./scripts/run-api.ps1` из корня проекта. Когда появится строка `Now listening on: http://localhost:5192`, откройте [Swagger](http://localhost:5192/swagger/) или проверьте [состояние API](http://localhost:5192/health). Оставьте окно открытым. Чтобы остановить API, нажмите `Ctrl+C`.
+3. В другом окне PowerShell из корня проекта запустите Android-клиент с локальным API.
 
-Не запускайте для локальной разработки голые команды `dotnet ef database update` и `dotnet build -t:Run`: первая не загружает секреты PostgreSQL из `.env`, а вторая не запускает выключенный эмулятор. По умолчанию все сборки MAUI обращаются к общему Development API по `https://api.projectdomain.ru/`.
+   ```powershell
+   $env:MESSENGER_API_BASE_URL = 'http://10.0.2.2:5192/'
+   ./scripts/run-android.ps1
+   ```
 
-`run-api.ps1` намеренно не завершается, пока работает сервер. Оставьте это окно открытым; строка `Now listening on: http://localhost:5192` означает успешный запуск. Остановка — `Ctrl+C`. В отличие от него, `prepare-dev.ps1` должен завершиться сообщением `Development dependencies and database are ready.`.
+   Скрипт запустит настроенный эмулятор и установит Debug-сборку. Параметр `-AvdName` позволяет выбрать эмулятор по имени. В Development для входа по номеру используйте SMS-код `111111`.
 
-На Windows AAPT2 не принимает кириллицу в пути. Текущий каталог `MessengerMAUI` уже содержит только ASCII, поэтому junction не нужен. Если проект позднее будет перемещён в путь с кириллицей, создайте ASCII junction:
+В корневом `.env` уже есть публичные настройки для локального запуска. Для своих значений, например для SMTP и проверки входа с двухфакторной аутентификацией по email, используйте игнорируемый Git файл `.env.local` в корне. Скрипты читают его после `.env`. Если вы уже запускали проект с собственным `.env`, сохраните его содержимое в `.env.local`, чтобы использовать прежние пароли контейнеров и ключи шифрования.
+
+Первый локальный запуск может занять несколько минут из-за сборки образа MinIO. Если после обновления со старой версии MinIO пишет `Unable to write to the backend`, выполните `docker compose run --rm --no-deps --user 0:0 --entrypoint chown minio -R 1000:1000 /data`, затем снова запустите `./scripts/prepare-dev.ps1`. Эта команда меняет владельца файлов в существующем томе MinIO.
+
+Без переопределения адреса MAUI-клиент подключается к общему Development API по `https://api.projectdomain.ru/`. HTTP по адресу `10.0.2.2` доступен в Debug на эмуляторе. Удалённый API и Release-клиент используют HTTPS.
+
+Чтобы собрать APK из GitHub Releases самостоятельно, выполните `dotnet build src/Messenger.Maui/Messenger.Maui.csproj -f net10.0-android -c Debug -p:EmbedAssembliesIntoApk=true -p:ApplicationId=com.companyname.messenger.maui.teaching "-p:ApplicationTitle=Messenger Demo"`. Этот пакет устанавливается рядом с обычной сборкой Messenger.
+
+Для сборки Android используйте путь без кириллицы. Если он содержит кириллицу, откройте проект через junction с путём из ASCII-символов.
 
 ```powershell
 New-Item -ItemType Junction -Path "$env:LOCALAPPDATA\MessengerWorkspace" -Target (Get-Location)
 Set-Location "$env:LOCALAPPDATA\MessengerWorkspace"
 ```
-
-Для явного локального запуска задайте `MESSENGER_API_BASE_URL=http://10.0.2.2:5192/` перед запуском Android Debug. Cleartext разрешён только адресу эмулятора `10.0.2.2` в Debug; Release и любые удалённые адреса требуют HTTPS.
 
 ## Проверка
 
@@ -46,10 +58,17 @@ Set-Location "$env:LOCALAPPDATA\MessengerWorkspace"
 
 Подробности: [API](docs/API.md), [безопасность](docs/SECURITY.md), [музыка и права](docs/MUSIC-COPYRIGHT.md).
 
-## Development deployment
+## Развёртывание API в Docker на Ubuntu
 
-Ubuntu-конфигурация находится в `deploy/`: Caddy публикует API и Swagger по HTTPS, ASP.NET работает как systemd-сервис, а PostgreSQL и MinIO доступны только через loopback. Первый запуск выполняется `bootstrap-ubuntu.sh`, последующие SHA-релизы устанавливаются скриптом `messenger-deploy`. Секреты создаются непосредственно на сервере по шаблонам `messenger.env.example` и `infrastructure.env.example` и никогда не добавляются в Git.
+Установите Docker и плагин Docker Compose. Направьте A-записи `projectdomain.ru` и `api.projectdomain.ru` на сервер и откройте входящие порты 80 и 443. Caddy получает и продлевает TLS-сертификаты автоматически. Выполните в каталоге `deploy/docker`.
 
-MinIO Community больше не публикует готовые официальные образы. `deploy/Dockerfile.minio` воспроизводимо собирает образ из последнего security-релиза официального исходного кода; bootstrap также умеет загрузить заранее собранный `/opt/messenger/infrastructure/minio-image.tar.gz`.
+```sh
+bash init-env.sh
+docker compose --env-file .env.server build api minio
+docker compose --env-file .env.server up -d
+curl -fsS https://api.projectdomain.ru/health
+```
 
-GitHub Actions запускает полную проверку изменений, а push в `main` дополнительно собирает self-contained Linux-релиз, EF migration bundle и устанавливает SHA-релиз через пользователя `messenger-deploy`. Репозиторию нужны secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` и `DEPLOY_HOST_KEY`.
+Скрипт создаёт закрытый `.env.server` и сохраняет его при повторных запусках. Для email 2FA добавьте в него параметры `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password` и `Smtp__FromAddress`. Контейнер `migrate` применяет миграции перед запуском API. Том PostgreSQL хранит данные, том MinIO хранит файлы. Caddy также публикует API «Домашней кухни» по адресу `https://projectdomain.ru/kitchen/`, когда этот проект запущен на том же сервере.
+
+GitHub Actions проверяет изменения при push и pull request. Прежнее развёртывание через systemd осталось отдельным ручным workflow `Deploy Development (legacy systemd)`.

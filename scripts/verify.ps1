@@ -20,35 +20,9 @@ try {
     dotnet format analyzers Messenger.slnx --verify-no-changes --no-restore --severity error
     Assert-NativeSuccess 'dotnet format analyzers'
 
-    docker compose up -d postgres minio
-    Assert-NativeSuccess 'Docker Compose startup'
-    $deadline = [DateTime]::UtcNow.AddMinutes(2)
-    foreach ($service in @('postgres', 'minio')) {
-        $containerId = (docker compose ps -q $service).Trim(); Assert-NativeSuccess "Docker Compose lookup for $service"
-        if (-not $containerId) { throw "Compose service '$service' did not start." }
-        do {
-            $health = (docker inspect --format '{{.State.Health.Status}}' $containerId).Trim(); Assert-NativeSuccess "Docker health check for $service"
-            if ($health -eq 'healthy') { break }
-            if ([DateTime]::UtcNow -ge $deadline) { throw "Compose service '$service' is not healthy: $health" }
-            Start-Sleep -Seconds 2
-        } while ($true)
-    }
-
-    $envFile = Join-Path $work '.env'
-    $values = @{}
-    if (Test-Path -LiteralPath $envFile) {
-        foreach ($line in Get-Content -LiteralPath $envFile) {
-            if ($line -match '^\s*([^#][^=]*)=(.*)$') { $values[$matches[1].Trim()] = $matches[2].Trim() }
-        }
-    }
-    $db = if ($values.POSTGRES_DB) { $values.POSTGRES_DB } else { 'messenger' }
-    $user = if ($values.POSTGRES_USER) { $values.POSTGRES_USER } else { 'messenger' }
-    $password = if ($values.POSTGRES_PASSWORD) { $values.POSTGRES_PASSWORD } else { 'messenger-local-only' }
-    $port = if ($values.POSTGRES_PORT) { $values.POSTGRES_PORT } else { '5432' }
-    $previousConnection = $env:ConnectionStrings__Messenger
-    $env:ConnectionStrings__Messenger = "Host=localhost;Port=$port;Database=$db;Username=$user;Password=$password"
-    try { dotnet ef database update --project src/Messenger.Infrastructure --startup-project src/Messenger.Infrastructure; Assert-NativeSuccess 'EF migration update' }
-    finally { $env:ConnectionStrings__Messenger = $previousConnection }
+    $shell = (Get-Process -Id $PID).Path
+    & $shell -NoProfile -File (Join-Path $work 'scripts/prepare-dev.ps1')
+    Assert-NativeSuccess 'Development dependencies and migrations'
 
     dotnet test Messenger.slnx --no-restore --verbosity minimal
     Assert-NativeSuccess 'dotnet test'
@@ -97,8 +71,9 @@ try {
         Write-Warning 'No running Android emulator/device was found; install/launch smoke remains unverified.'
     }
 
-    $trackedEnv = git ls-files .env
-    if ($trackedEnv) { throw '.env must never be tracked.' }
+    $trackedOverrides = git ls-files -- '*.env.local'
+    Assert-NativeSuccess 'Git index read for secret scan'
+    if ($trackedOverrides) { throw '.env.local must never be tracked.' }
     $unsafeFiles = [System.Collections.Generic.List[string]]::new()
     foreach ($path in (git ls-files)) {
         $absolute = Join-Path $work $path

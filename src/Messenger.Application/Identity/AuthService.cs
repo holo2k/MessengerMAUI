@@ -72,7 +72,7 @@ public sealed class AuthService(
         CancellationToken cancellationToken = default)
     {
         var (_, user) = await VerifyChallengeAsync(request, ChallengePurpose.Login, cancellationToken);
-        if (user is null)
+        if (user is null || user.Id == options.DemoBotUserId)
         {
             await store.SaveChangesAsync(cancellationToken);
             throw new AuthException(AuthErrorCode.PhoneNotRegistered);
@@ -107,7 +107,8 @@ public sealed class AuthService(
         var presentedHash = refreshTokenGenerator.Hash(refreshToken);
         var current = await store.FindRefreshSessionAsync(presentedHash, cancellationToken)
             ?? throw new AuthException(AuthErrorCode.InvalidRefreshToken);
-        if (current.RevokedAt is not null && current.ReplacedBySessionId is null)
+        if (current.UserId == options.DemoBotUserId ||
+            current.RevokedAt is not null && current.ReplacedBySessionId is null)
         {
             throw new AuthException(AuthErrorCode.InvalidRefreshToken);
         }
@@ -171,6 +172,10 @@ public sealed class AuthService(
         string deviceLabel,
         CancellationToken cancellationToken)
     {
+        if (userId == options.DemoBotUserId)
+        {
+            throw new AuthException(AuthErrorCode.PhoneNotRegistered);
+        }
         var refreshToken = refreshTokenGenerator.Generate();
         var refreshExpiresAt = clock.UtcNow.Add(options.RefreshTokenLifetime);
         await store.AddRefreshSessionAsync(

@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Net.Http.Json;
-using Messenger.Contracts.Media;
 
 namespace Messenger.Maui.Services;
 
@@ -9,9 +7,7 @@ public interface IAvatarImageClient
     Task<byte[]?> GetAsync(string? objectId, CancellationToken cancellationToken = default);
 }
 
-public sealed class AvatarImageClient(
-    HttpClient httpClient,
-    HttpClient transferClient) : IAvatarImageClient
+public sealed class AvatarImageClient(IMessageAttachmentClient attachments) : IAvatarImageClient
 {
     private readonly ConcurrentDictionary<Guid, byte[]> _cache = new();
 
@@ -26,15 +22,9 @@ public sealed class AvatarImageClient(
             return cached;
         }
 
-        var authorization = await httpClient.GetFromJsonAsync<DownloadAuthorizationResponse>(
-            $"api/objects/{id}/download", cancellationToken);
-        if (authorization is null)
-        {
-            return null;
-        }
-
-        var bytes = await transferClient.GetByteArrayAsync(
-            UploadClient.DeviceUri(new Uri(authorization.Url)), cancellationToken);
+        using var buffer = new MemoryStream();
+        await attachments.DownloadAsync(id, buffer, cancellationToken);
+        var bytes = buffer.ToArray();
         _cache.TryAdd(id, bytes);
         return bytes;
     }

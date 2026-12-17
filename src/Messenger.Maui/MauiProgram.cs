@@ -80,8 +80,7 @@ public static class MauiProgram
 			services.GetRequiredService<HttpClient>(), new HttpClient()));
 		builder.Services.AddSingleton<IMediaUploader>(services => services.GetRequiredService<UploadClient>());
 		builder.Services.AddSingleton<IAvatarClient>(services => services.GetRequiredService<UploadClient>());
-		builder.Services.AddSingleton<IAvatarImageClient>(services => new AvatarImageClient(
-			services.GetRequiredService<HttpClient>(), new HttpClient()));
+		builder.Services.AddSingleton<IAvatarImageClient, AvatarImageClient>();
 		builder.Services.AddSingleton<IMessageAttachmentClient>(services => new MessageAttachmentClient(
 			services.GetRequiredService<HttpClient>(), new HttpClient()));
 		builder.Services.AddTransient<MediaComposerViewModel>();

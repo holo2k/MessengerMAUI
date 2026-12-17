@@ -83,6 +83,7 @@ builder.Services.AddSingleton(serviceProvider =>
     serviceProvider.GetRequiredService<IConfiguration>().GetSection("MusicAdmin").Get<MusicAdminOptions>() ?? new MusicAdminOptions());
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IChatEventPublisher, SignalRChatEventPublisher>();
+builder.Services.AddSingleton<DemoBot>();
 builder.Services.AddSingleton<IFieldCipher>(serviceProvider =>
     new AesGcmFieldCipher(serviceProvider.GetRequiredService<IConfiguration>()
         .GetSection("Encryption").Get<FieldCipherOptions>()

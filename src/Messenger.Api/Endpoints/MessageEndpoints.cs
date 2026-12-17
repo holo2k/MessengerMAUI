@@ -38,6 +38,7 @@ public static class MessageEndpoints
             IMessageService service,
             IChatEventPublisher publisher,
             IUploadService attachments,
+            DemoBot demoBot,
             CancellationToken ct) =>
         {
             var kind = ParseKind(request.Type);
@@ -57,6 +58,7 @@ public static class MessageEndpoints
             }
             await publisher.MessageCreatedAsync(
                 new MessageCreatedEvent(chatId, sent.Message.Id, sent.Message.Sequence), ct);
+            await demoBot.ReplyAsync(sent.Message, ct);
             return Results.Ok(ToResponse(sent));
         }).Document("SendMessage", "Отправить сообщение", "Создаёт сообщение, прикрепляет загруженные объекты и публикует событие SignalR.", "Сообщения");
         chats.MapGet("/{chatId:guid}/messages/search", async (

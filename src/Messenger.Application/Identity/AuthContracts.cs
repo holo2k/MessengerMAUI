@@ -46,6 +46,7 @@ public sealed class AuthOptions
     public TimeSpan AccessTokenLifetime { get; init; } = TimeSpan.FromMinutes(15);
     public TimeSpan RefreshTokenLifetime { get; init; } = TimeSpan.FromDays(30);
     public string DevelopmentCode { get; init; } = "111111";
+    public Guid? DemoBotUserId { get; init; }
 }
 
 public enum RefreshRotationStatus

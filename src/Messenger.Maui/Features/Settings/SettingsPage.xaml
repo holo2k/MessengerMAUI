@@ -14,7 +14,7 @@
             <VerticalStackLayout Spacing="0" Padding="0,0,0,20">
                 <VerticalStackLayout BackgroundColor="White" Spacing="0" Padding="16,0">
                     <Grid ColumnDefinitions="64,*" Padding="0,22" ColumnSpacing="16">
-                        <ui:AvatarView Person="{Binding FirstName}" WidthRequest="60" HeightRequest="60">
+                        <ui:AvatarView Person="{Binding FirstName}" AvatarObjectId="{Binding AvatarObjectId}" WidthRequest="60" HeightRequest="60">
                             <ui:AvatarView.GestureRecognizers><TapGestureRecognizer Tapped="OnAvatarClicked" /></ui:AvatarView.GestureRecognizers>
                         </ui:AvatarView>
                         <Label Grid.Column="1" Text="Введите своё имя и выберите фото" FontSize="12" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center">

@@ -6,10 +6,11 @@ using Messenger.Maui.Services;
 
 namespace Messenger.Maui.Features.Settings;
 
-public sealed class SettingsViewModel(ISettingsApi api) : ObservableObject
+public sealed class SettingsViewModel(ISettingsApi api, IAvatarClient avatars) : ObservableObject
 {
     private string _firstName = "", _lastName = "", _username = "", _bio = "", _phone = "", _phonePrivacy = "contacts", _avatarPrivacy = "everybody", _lastSeenPrivacy = "contacts", _status = "";
     private Guid? _twoFactorChallengeId, _phoneChallengeId;
+    private string? _avatarObjectId;
     private bool _deletionScheduled;
     public ObservableCollection<SessionResponse> Sessions { get; } = [];
     public ObservableCollection<SupportTicketResponse> Tickets { get; } = [];
@@ -18,6 +19,7 @@ public sealed class SettingsViewModel(ISettingsApi api) : ObservableObject
     public string Username { get => _username; set => SetProperty(ref _username, value); }
     public string Bio { get => _bio; set => SetProperty(ref _bio, value); }
     public string Phone { get => _phone; set => SetProperty(ref _phone, value); }
+    public string? AvatarObjectId { get => _avatarObjectId; private set => SetProperty(ref _avatarObjectId, value); }
     public string PhonePrivacy { get => _phonePrivacy; set => SetProperty(ref _phonePrivacy, value); }
     public string AvatarPrivacy { get => _avatarPrivacy; set => SetProperty(ref _avatarPrivacy, value); }
     public string LastSeenPrivacy { get => _lastSeenPrivacy; set => SetProperty(ref _lastSeenPrivacy, value); }
@@ -27,10 +29,19 @@ public sealed class SettingsViewModel(ISettingsApi api) : ObservableObject
     public async Task LoadAsync(CancellationToken ct = default)
     {
         var me = await api.GetMeAsync(ct); FirstName = me.FirstName; LastName = me.LastName; Username = me.Username ?? ""; Bio = me.Bio ?? ""; Phone = me.Phone ?? "";
+        AvatarObjectId = me.AvatarObjectId;
         var privacy = await api.GetPrivacyAsync(ct); PhonePrivacy = privacy.Phone; AvatarPrivacy = privacy.Avatar; LastSeenPrivacy = privacy.LastSeen;
         Sessions.Clear(); foreach (var item in await api.GetSessionsAsync(ct)) Sessions.Add(item);
         Tickets.Clear(); foreach (var item in await api.ListTicketsAsync(ct)) Tickets.Add(item);
     }
+
+    public async Task SaveAvatarAsync(Guid objectId, CancellationToken ct = default)
+    {
+        await avatars.AssignProfileAsync(objectId, ct);
+        AvatarObjectId = objectId.ToString();
+        Status = "Фото профиля сохранено";
+    }
+
     public async Task SaveProfileAsync(CancellationToken ct = default) { await api.UpdateMeAsync(new(FirstName, LastName, NullIfBlank(Username), NullIfBlank(Bio)), ct); Status = "Профиль сохранён"; }
     public async Task SavePrivacyAsync(CancellationToken ct = default) { await api.UpdatePrivacyAsync(new(PhonePrivacy, AvatarPrivacy, LastSeenPrivacy), ct); Status = "Приватность сохранена"; }
     public async Task RevokeSessionAsync(SessionResponse session, CancellationToken ct = default) { await api.RevokeSessionAsync(session.Id, ct); Sessions.Remove(session); Status = "Сессия завершена"; }

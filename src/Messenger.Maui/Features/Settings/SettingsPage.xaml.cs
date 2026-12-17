@@ -8,10 +8,9 @@ public partial class SettingsPage : ContentPage
     private readonly SettingsViewModel _viewModel;
     private readonly IMediaCaptureService _capture;
     private readonly IMediaUploader _uploader;
-    private readonly IAvatarClient _avatars;
-    public SettingsPage(SettingsViewModel viewModel, IMediaCaptureService capture, IMediaUploader uploader, IAvatarClient avatars)
+    public SettingsPage(SettingsViewModel viewModel, IMediaCaptureService capture, IMediaUploader uploader)
     {
-        InitializeComponent(); BindingContext = _viewModel = viewModel; _capture = capture; _uploader = uploader; _avatars = avatars;
+        InitializeComponent(); BindingContext = _viewModel = viewModel; _capture = capture; _uploader = uploader;
         var values = new[] { "Все", "Мои контакты", "Никто" }; PhonePrivacyPicker.ItemsSource = values; AvatarPrivacyPicker.ItemsSource = values; LastSeenPrivacyPicker.ItemsSource = values;
     }
     private static readonly string[] PrivacyValues = ["everybody", "contacts", "nobody"];
@@ -67,7 +66,13 @@ public partial class SettingsPage : ContentPage
     private async void OnCancelDeletionClicked(object? s, EventArgs e) => await SafeAsync(_viewModel.CancelDeletionAsync);
     private async void OnAvatarClicked(object? s, EventArgs e)
     {
-        await SafeAsync(async ct => { var media = await _capture.AcquireAsync(MediaKind.Photo); if (media.Selection is null) return; var stored = await _uploader.UploadAsync(media.Selection, null, ct); await _avatars.AssignProfileAsync(stored.Id, ct); });
+        await SafeAsync(async ct =>
+        {
+            var media = await _capture.AcquireAsync(MediaKind.Photo, ct);
+            if (media.Selection is null) return;
+            var stored = await _uploader.UploadAsync(media.Selection, ct: ct);
+            await _viewModel.SaveAvatarAsync(stored.Id, ct);
+        });
     }
     private async Task SafeAsync(Func<CancellationToken, Task> action) { try { await action(CancellationToken.None); } catch (Exception ex) { await DisplayAlertAsync("Ошибка", ex.Message, "OK"); } }
 }
